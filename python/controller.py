@@ -54,9 +54,10 @@ class Controller(object):
         if wleds=='all': wleds = list(self.wleds.keys())
         for wled in wleds: self.wleds[wled].close()
 
-    def set_scene(self, scene, wleds='all'):
+    def set_scene(self, scene):
         '''
         Set a provided scene in selected wled devices
         '''
-        if wleds=='all': wleds = list(self.wleds.keys())
-        for wled in wleds: self.wleds[wled].set(**scene)
+        for wled_name, wled in self.wleds.items():
+            this_wled_scene = scene[wled_name]
+            wled.set(**this_wled_scene)

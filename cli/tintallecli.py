@@ -16,11 +16,10 @@ from python.scenes import Scenes
 from python.controller import Controller
 
 
-def set_scene(controller, scenes, scene_name=None, wleds='all'):
+def set_scene(controller, scenes, scene_name=None):
     '''
     Set a specified scene on specified devices.
     If no scene is provided, it is requested in a prompt.
-    If no devices are provided, all devices are used.
     '''
 
     # get scene
@@ -34,7 +33,7 @@ def set_scene(controller, scenes, scene_name=None, wleds='all'):
         return
 
     # set scene
-    controller.set_scene(scene, wleds=wleds)
+    controller.set_scene(scene)
 
     
 def tintallecli_main(device_config, scene_config):
@@ -54,6 +53,14 @@ def tintallecli_main(device_config, scene_config):
     scenes = Scenes(scene_config)
     print('Found following scene configuration:')
     print(scenes)
+
+    # patch: replace "all" by real device names
+    # (move this into Scenes class later)
+    for scene_name, scene in scenes.scenes.items():
+        if 'all' in scene.keys():
+            settings = scene.pop('all')
+            for wled_name in controller.wleds.keys():
+                scene[wled_name] = settings
 
     # define commands and their actions
     commands = {

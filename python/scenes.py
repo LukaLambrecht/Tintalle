@@ -2,6 +2,7 @@
 
 
 import yaml
+from copy import deepcopy
 from dataclasses import dataclass
 
 
@@ -21,7 +22,18 @@ class Scenes(object):
         # parse it for easier use
         self.scenes = {}
         for name, params in config["scenes"].items():
-            self.scenes[name] = params
+            self.scenes[name] = {}
+            # find common settings
+            common = params["common"]
+            # find devices
+            devices = ["all"]
+            if "devices" in params.keys():
+                devices = list(params["devices"].keys())
+            # loop over devices
+            for device in devices:
+                settings = deepcopy(common)
+                if device!="all": settings.update(params["devices"][device])
+                self.scenes[name][device] = settings
 
     def __str__(self):
         return str(list(self.scenes.keys()))
