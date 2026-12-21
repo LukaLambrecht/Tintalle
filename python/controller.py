@@ -1,0 +1,62 @@
+# Controller class
+
+# The controller holds a collection of devices
+# and controls them jointly.
+
+
+# import external modules
+import os
+import sys
+
+
+# import local modules
+thisdir = os.path.dirname(__file__)
+topdir = os.path.abspath(os.path.join(thisdir, '..'))
+sys.path.append(topdir)
+from python.config import Config
+from python.wled import Wled
+
+
+class Controller(object):
+
+    def __init__(self, wleds=None):
+        '''Initializer'''
+        self.wleds = wleds
+
+    @classmethod
+    def from_device_config(self, config):
+        '''
+        Initialize a controller from a provided device config.
+        '''
+
+        # handle input config
+        # (can be either a path to a config file, or a pre-loaded Config object)
+        if isinstance(config, Config): pass
+        else: config = Config(config)
+
+        # make individual device controllers 
+        wleds = {}
+        for device_name, device_config in config.devices.items():
+            wleds[device_name] = Wled.from_device_config(device_config)
+
+        return Controller(wleds=wleds)
+
+    def __str__(self):
+        msg = f'Tintalle Controller with {len(self.wleds)} devices:'
+        for name, wled in self.wleds.items():
+            msg += f'\n  - {name}: {wled}'
+        return msg
+
+    def close(self, wleds='all'):
+        '''
+        Close wled sockets
+        '''
+        if wleds=='all': wleds = list(self.wleds.keys())
+        for wled in wleds: self.wleds[wled].close()
+
+    def set_scene(self, scene, wleds='all'):
+        '''
+        Set a provided scene in selected wled devices
+        '''
+        if wleds=='all': wleds = list(self.wleds.keys())
+        for wled in wleds: self.wleds[wled].set(**scene)

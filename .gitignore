@@ -1,0 +1,6 @@
+# ignore compiled and cached python code
+**.pyc
+**__pycache__
+
+# ignore venv
+venv-tintalle

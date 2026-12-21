@@ -1,0 +1,14 @@
+# Example config to use with the emulator.
+#
+# Every emulated device runs on localhost instead of its own IP address.
+# The ports are set to 8080 (HTTP), 21324 (UDP) and 4048 (DDP) for the first device,
+# and incrementing for other devices (but only one bulb is assumed here).
+#
+# For real devices, the ports are 80 / 21324 / 4048, each device with its own IP address.
+
+devices:
+  bulb1:
+    host: localhost
+    http_port: 8080
+    udp_port: 21324
+    ddp_port: 4048 
