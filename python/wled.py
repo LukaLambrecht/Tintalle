@@ -139,7 +139,7 @@ class Wled(object):
         """
         if any([len(pixel)!=3 for pixel in pixels]):
             raise Exception('Unrecognized pixel format.')
-        self.send_frame(pixels, protocol_id=2, **kwargs)
+        self.send_frame(pixels, protocol=2, **kwargs)
 
     def send_drgbw_frame(self, pixels, **kwargs):
         """
@@ -159,4 +159,4 @@ class Wled(object):
         """
         if any([len(pixel)!=4 for pixel in pixels]):
             raise Exception('Unrecognized pixel format.')
-        self.send_frame(pixels, protocol_id=3, **kwargs)
+        self.send_frame(pixels, protocol=3, **kwargs)

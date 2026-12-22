@@ -16,9 +16,9 @@ class DeviceConfig(object):
     '''
     name: str = 'default-device'
     host: str = 'localhost'
-    http_port: str = ''
-    udp_port: str = ''
-    ddp_port: str = ''
+    http_port: str = '80'
+    udp_port: str = '21324'
+    ddp_port: str = '4048'
 
     def format(self):
         if self.host=='localhost': self.host = LOCALHOST
