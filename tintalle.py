@@ -10,9 +10,9 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description='Tintalle lights controller')
     parser.add_argument('-m', '--mode', default='cli', choices=['cli', 'web'],
                         help='Interface to start. Choose from "cli" or "web". Default: "cli".')
-    parser.add_argument('--config', default='auto',
+    parser.add_argument('-d', '--device_config', default='auto',
                         help='Device configuration')
-    parser.add_argument('--scenes', default=None,
+    parser.add_argument('-s', '--scene_configs', default=None, nargs='+',
                         help='Set of preconfigured lighting scenes.')
     args = parser.parse_args()
 
@@ -24,4 +24,5 @@ if __name__=='__main__':
         run_server(host=args.host, port=args.port)
     else:
         from cli.tintallecli import tintallecli_main
-        tintallecli_main(device_config = args.config, scene_config=args.scenes)
+        tintallecli_main(device_config = args.device_config,
+                         scene_configs = args.scene_configs)

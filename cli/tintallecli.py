@@ -36,7 +36,7 @@ def set_scene(controller, scenes, scene_name=None):
     controller.set_scene(scene)
 
     
-def tintallecli_main(device_config, scene_config):
+def tintallecli_main(device_config, scene_configs):
     '''
     Main CLI event loop
     '''
@@ -50,7 +50,7 @@ def tintallecli_main(device_config, scene_config):
     print(controller)
 
     # initialize the scene definitions
-    scenes = Scenes(scene_config)
+    scenes = Scenes(scene_configs)
     print('Found following scene configuration:')
     print(scenes)
 

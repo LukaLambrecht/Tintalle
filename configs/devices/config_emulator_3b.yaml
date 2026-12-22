@@ -22,4 +22,3 @@ devices:
     http_port: 8082
     udp_port: 21326
     ddp_port: 4050
-
