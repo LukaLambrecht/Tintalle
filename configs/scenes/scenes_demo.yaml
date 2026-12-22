@@ -27,5 +27,5 @@ scenes:
         seg: {"fx": 0, "cct": 255, "col": [[0, 0, 255, 0]]}
   "off":
     common:
-      "on": False,
+      "on": False
       transition: 15
