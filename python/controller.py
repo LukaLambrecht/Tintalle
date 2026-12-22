@@ -29,10 +29,17 @@ class Controller(object):
         Initialize a controller from a provided device config.
         '''
 
-        # handle input config
-        # (can be either a path to a config file, or a pre-loaded Config object)
+        # handle input config.
+        # options are:
+        # - pre-loaded Config object
+        # - pre-loaded config-format dict
+        # - path to a config-format yaml file
+        # - "auto": scan for available devices
         if isinstance(config, Config): pass
-        else: config = Config(config)
+        elif isinstance(config, dict): config = Config(config)
+        elif isinstance(config, str):
+            if config=="auto": config = Config.from_scan()
+            else: config = Config.from_yaml(config)
 
         # make individual device controllers 
         wleds = {}

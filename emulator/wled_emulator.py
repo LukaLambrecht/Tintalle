@@ -195,6 +195,12 @@ class Device:
     def get_info(self):
         with self.lock:
             lc = 1 | (2 if self.rgbw else 0) | (4 if self.cct else 0)
+            # return a dictionary with info.
+            # notes:
+            # - the "ddpport" is not reported in real devices (it is always 4048),
+            #   but it is added here because it might be set to other values;
+            #   downstream code can use info.get("ddpport", 4048) to work with both
+            #   real devices and the emulator.
             return {
                 "ver": VERSION, "vid": 2412100,
                 "leds": {"count": self.n, "pwr": 0, "fps": 30, "maxpwr": 0,
@@ -202,7 +208,10 @@ class Device:
                          "seglc": [lc for _ in self.state["seg"]], "lc": lc,
                          "rgbw": self.rgbw, "wv": 2 if self.rgbw else 0,
                          "cct": self.cct},
-                "str": False, "name": self.name, "udpport": self.udp_port,
+                "str": False,
+                "name": self.name,
+                "udpport": self.udp_port,
+                "ddpport": self.ddp_port,
                 "live": self.live(), "liveseg": -1,
                 "lm": self.rt_source if self.live() else "",
                 "lip": "", "ws": -1, "fxcount": len(EFFECTS),
