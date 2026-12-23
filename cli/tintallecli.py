@@ -45,12 +45,15 @@ def tintallecli_main(device_config, scene_configs):
     print('--- Welcome to Tintalle ---')
 
     # initialize the controller
+    print('Building controller...')
     controller = Controller.from_device_config(device_config)
+    wled_names = list(controller.wleds.keys())
     print('Found following device configuration:')
     print(controller)
 
     # initialize the scene definitions
-    scenes = Scenes(scene_configs)
+    print('Building scenes...')
+    scenes = Scenes(scene_configs, wled_names=wled_names)
     print('Found following scene configuration:')
     print(scenes)
 

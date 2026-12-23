@@ -1,0 +1,5 @@
+scenes:
+  "off":
+    common:
+      "on": False
+      transition: 15

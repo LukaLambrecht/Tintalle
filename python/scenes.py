@@ -8,7 +8,8 @@ from dataclasses import dataclass
 
 class Scenes(object):
 
-    def __init__(self, configfiles):
+    def __init__(self, configfiles, wled_names=None,
+                 check_valid=True, check_valid_action='raise'):
         '''
         Initializer from config yaml file
         '''
@@ -42,6 +43,30 @@ class Scenes(object):
                     settings = deepcopy(common)
                     if device!="all": settings.update(params["devices"][device])
                     self.scenes[name][device] = settings
+
+        # optional: replace "all" by real device names, if provided
+        if wled_names is not None:
+            for scene_name, scene in self.scenes.items():
+                if 'all' in scene.keys():
+                    settings = scene.pop('all')
+                    for wled_name in wled_names:
+                        scene[wled_name] = settings
+
+        # optional: check if scenes are compatible with device names, if provided
+        if wled_names is not None and check_valid:
+            temp = self.scenes.items()
+            for scene_name, scene in temp:
+                scene_wled_names = list(scene.keys())
+                invalid = [name for name in scene_wled_names if name not in wled_names]
+                if len(invalid) > 0:
+                    msg = f'Found invalid WLED names {invalid} in scene {scene_name}.'
+                    if check_valid_action == 'raise': raise Exception(msg)
+                    elif check_valid_action == 'warn': print(msg)
+                    elif check_valid_action == 'reject':
+                        print(msg)
+                        self.scenes.pop(scene_name)
+                    elif check_valid_action == 'pass': pass
+                    else: raise Exception(f'Option check_valid_action = {check_valid_action} not recognized.')
 
     def __str__(self):
         return str(list(self.scenes.keys()))

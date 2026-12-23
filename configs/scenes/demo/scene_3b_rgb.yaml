@@ -1,0 +1,13 @@
+scenes:
+  rgb:
+    common:
+      "on": True
+      bri: 230
+      transition: 10
+    devices:
+      bulb1:
+        seg: {"fx": 0, "cct": 255, "col": [[255, 0, 0, 0]]}
+      bulb2:
+        seg: {"fx": 0, "cct": 255, "col": [[0, 255, 0, 0]]}
+      bulb3:
+        seg: {"fx": 0, "cct": 255, "col": [[0, 0, 255, 0]]}
