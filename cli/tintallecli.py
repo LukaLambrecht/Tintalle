@@ -53,7 +53,7 @@ def tintallecli_main(device_config, scene_configs):
 
     # initialize the scene definitions
     print('Building scenes...')
-    scenes = Scenes(scene_configs, wled_names=wled_names)
+    scenes = Scenes.from_yaml(scene_configs, wled_names=wled_names)
     print('Found following scene configuration:')
     print(scenes)
 

@@ -1,7 +1,0 @@
-scenes:
-  focus:
-    common:
-      "on": True
-      bri: 230
-      transition: 10
-      seg: {"fx": 0, "cct": 255, "col": [[0, 0, 0, 255]]}

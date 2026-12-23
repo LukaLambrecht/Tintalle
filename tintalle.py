@@ -11,9 +11,9 @@ if __name__=='__main__':
     parser.add_argument('-m', '--mode', default='cli', choices=['cli', 'web'],
                         help='Interface to start. Choose from "cli" or "web". Default: "cli".')
     parser.add_argument('-d', '--device_config', default='auto',
-                        help='Device configuration')
+                        help='Device configuration yaml file (default: auto-detect devices).')
     parser.add_argument('-s', '--scene_configs', default=None, nargs='+',
-                        help='Set of preconfigured lighting scenes.')
+                        help='Set of preconfigured lighting scenes (default: on/off built-ins).')
     args = parser.parse_args()
 
     # start the requested interface

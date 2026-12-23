@@ -6,29 +6,43 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 
+default_scenes = {
+  "scenes": {
+    "on": {
+      "common": {
+        "on": True,
+        "transition": 10,
+        "bri": 230,
+        "seg": {"fx": 0, "cct": 255, "col": [[0, 0, 0, 255]]}
+      },
+    },
+    "off": {
+      "common": {
+        "on": False,
+        "transition": 10
+      },
+    }
+  }
+}
+
+
 class Scenes(object):
 
-    def __init__(self, configfiles, wled_names=None,
+    def __init__(self, configs, add_defaults=True, wled_names=None,
                  check_valid=True, check_valid_action='raise'):
         '''
-        Initializer from config yaml file
+        Initializer from pre-loaded configuration(s)
         '''
 
-        # parse input file(s)
-        if isinstance(configfiles, str): configfiles = [configfiles]
-
-        # read yaml files
-        self.files = configfiles
-        self.raw = []
-        for configfile in configfiles:
-            with open(configfile, 'r') as stream:
-                config = yaml.safe_load(stream)
-            self.raw.append(config)
+        # parse input list
+        if isinstance(configs, dict): configs = [configs]
+        if configs is None: configs = []
+        if add_defaults: configs.append(default_scenes)
 
         # parse it for easier use
         self.scenes = {}
-        for element in self.raw:
-            for name, params in element["scenes"].items():
+        for config in configs:
+            for name, params in config["scenes"].items():
                 # note: in case of duplicate names, the last value is preserved;
                 #       this is intentional behaviour (for now, maybe later raise or warn).
                 self.scenes[name] = {}
@@ -67,6 +81,26 @@ class Scenes(object):
                         self.scenes.pop(scene_name)
                     elif check_valid_action == 'pass': pass
                     else: raise Exception(f'Option check_valid_action = {check_valid_action} not recognized.')
+
+
+    @classmethod
+    def from_yaml(self, configfiles, **kwargs):
+        '''Initializer from yaml file(s)'''
+
+        # parse input file(s)
+        if isinstance(configfiles, str): configfiles = [configfiles]
+        if configfiles is None: configfiles = []
+
+        # read yaml files
+        configs = []
+        for configfile in configfiles:
+            with open(configfile, 'r') as stream:
+                config = yaml.safe_load(stream)
+            configs.append(config)
+
+        # call main initializer
+        return Scenes(configs, **kwargs)
+
 
     def __str__(self):
         return str(list(self.scenes.keys()))
