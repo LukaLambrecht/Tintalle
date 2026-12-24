@@ -15,7 +15,7 @@ thisdir = os.path.dirname(__file__)
 topdir = os.path.abspath(os.path.join(thisdir, '..'))
 sys.path.append(topdir)
 from python.config import Config
-from python.wled import Wled
+from python.wled import Wled, RequestError
 
 
 class Controller(object):
@@ -79,8 +79,24 @@ class Controller(object):
 
     def set_scene(self, scene):
         '''
-        Set a provided scene in selected wled devices
+        Set a provided scene in selected wled devices.
+        Devices that are not in the scene are left as they are.
+        If a device fails (e.g. it is unreachable), the others are still set,
+        and an exception listing the failed devices is raised at the end.
         '''
+        failed = {}
         for wled_name, wled in self.wleds.items():
+            if wled_name not in scene: continue
             this_wled_scene = scene[wled_name]
-            wled.set(**this_wled_scene)
+            try: result = wled.set(**this_wled_scene)
+            except Exception as exc:
+                failed[wled_name] = exc
+                continue
+            # the request itself failed (e.g. device unreachable)
+            if isinstance(result, RequestError): failed[wled_name] = result
+            # the device answered, but reports an error (e.g. invalid settings)
+            elif isinstance(result, dict) and 'error' in result:
+                failed[wled_name] = f'device reported error {result["error"]}'
+        if len(failed) > 0:
+            msg = ', '.join(f'{name} ({exc})' for name, exc in failed.items())
+            raise Exception(f'Could not set scene on {msg}.')

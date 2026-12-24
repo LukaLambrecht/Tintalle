@@ -7,6 +7,7 @@ import sys
 import json
 import socket
 import time
+import urllib.error
 import urllib.request
 from copy import deepcopy
 
@@ -16,6 +17,24 @@ topdir = os.path.abspath(os.path.join(thisdir, '..'))
 sys.path.append(topdir)
 from python.config import DeviceConfig
 import python.tools as tools
+
+
+class RequestError(object):
+    '''
+    Returned by Wled requests (instead of the JSON answer) when the request failed,
+    e.g. because the device could not be reached.
+    Check for it with isinstance(result, RequestError);
+    str(result) gives a short description of what went wrong.
+    '''
+
+    def __init__(self, message):
+        self.message = message
+
+    def __str__(self):
+        return self.message
+
+    def __repr__(self):
+        return f'RequestError({self.message!r})'
 
 
 class Wled(object):
@@ -101,12 +120,26 @@ class Wled(object):
         # Make the request
         req = urllib.request.Request(endpoint, data=data,
                                      headers={"Content-Type": "application/json"})
+        # note: on failure, a RequestError is returned instead of the answer
+        #       (see RequestError above), so callers can tell what went wrong.
         try:
             with urllib.request.urlopen(req, timeout=3) as r:
                 return json.load(r)
-        except urllib.error.URLError:
-            msg = f'URLError: could not connect to {self}'
+        except urllib.error.URLError as exc:
+            # device not reachable (or refused the connection)
+            msg = f'URLError: could not connect to {self} ({exc.reason})'
             print(msg)
+            return RequestError(f'could not connect ({exc.reason})')
+        except TimeoutError:
+            # connected, but no answer in time
+            msg = f'TimeoutError: no answer from {self}'
+            print(msg)
+            return RequestError('no answer in time')
+        except ValueError:
+            # answer was not valid JSON
+            msg = f'ValueError: invalid answer from {self}'
+            print(msg)
+            return RequestError('invalid answer')
 
     def info(self):
         return self._request("/json/info")

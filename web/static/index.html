@@ -31,6 +31,12 @@
       <ul id="device-list" class="list">
         <li class="hint">Loading…</li>
       </ul>
+      <!-- actions on the devices; disabled in every browser while one of them runs -->
+      <div class="actions">
+        <button id="btn-refresh" class="pill-btn" type="button" data-label="Refresh" title="Check again which ports are valid">Refresh</button>
+        <button id="btn-load" class="pill-btn" type="button" data-label="Load…" title="Load another device config">Load…</button>
+        <button id="btn-scan" class="pill-btn" type="button" data-label="Scan" title="Find devices on the network">Scan</button>
+      </div>
     </section>
 
     <!-- right: scene selection -->
@@ -53,6 +59,15 @@
       <p>Scan with your phone's camera, or open:</p>
       <p id="connect-url" class="url"></p>
       <button id="connect-close" class="text-btn" type="button">Close</button>
+    </div>
+  </div>
+
+  <!-- "load device config" pop-up: one button per file in configs/devices -->
+  <div id="load-dialog" class="overlay" hidden>
+    <div class="dialog menu" role="dialog" aria-modal="true" aria-labelledby="load-title">
+      <h2 id="load-title">Load device config</h2>
+      <div id="load-list" class="menu-list"></div>
+      <button id="load-cancel" class="text-btn" type="button">Cancel</button>
     </div>
   </div>
 

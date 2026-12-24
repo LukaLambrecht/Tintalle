@@ -68,7 +68,9 @@ class Scenes(object):
 
         # optional: check if scenes are compatible with device names, if provided
         if wled_names is not None and check_valid:
-            temp = self.scenes.items()
+            # note: make a copy (list), since scenes may be removed from
+            #       self.scenes in the loop ('reject' option below)
+            temp = list(self.scenes.items())
             for scene_name, scene in temp:
                 scene_wled_names = list(scene.keys())
                 invalid = [name for name in scene_wled_names if name not in wled_names]

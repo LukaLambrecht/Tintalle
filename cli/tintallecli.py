@@ -33,7 +33,9 @@ def set_scene(controller, scenes, scene_name=None):
         return
 
     # set scene
-    controller.set_scene(scene)
+    # (an error, e.g. an unreachable device, is printed but does not stop the CLI)
+    try: controller.set_scene(scene)
+    except Exception as exc: print(f'Error: {exc}')
 
     
 def tintallecli_main(device_config, scene_configs):

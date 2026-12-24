@@ -25,16 +25,23 @@
 //       ],                                  //   "valid": null (or left out) = none tested
 //       "scenes": ["evening", "rgb", "on", "off"],  // available scene names
 //       "scene": "evening",                 // last scene that was set, or null
-//       "error": null                       // or {"message": "...", "time": <unix time>}
+//       "error": null,                      // or {"message": "...", "time": <unix time>}
+//       "device_config": "config.yaml",     // where the devices came from ("scan" after a scan)
+//       "busy": null                        // action that is running: "refresh", "load", "scan", or null
 //     }
 //
-//   POST /api/scene   body: {"name": "<scene name>"}
-//                     answer with status 200 if it worked,
-//                     or e.g. 400 with {"ok": false, "error": "<why>"} if not.
+//   POST requests answer with status 200 and {"ok": true, "message": "<optional>"}
+//   if they worked, or another status with {"ok": false, "error": "<why>"} if not.
+//   The message or error is shown on the page for a few seconds.
 //
+//   POST /api/scene   body: {"name": "<scene name>"}
+//   POST /api/refresh rerun the validity check of the current devices
+//   POST /api/load    body: {"file": "<name from /api/device-configs>"}
+//   POST /api/scan    find devices on the network and use those
+//
+//   GET /api/device-configs  {"files": ["a.yaml", ...], "current": "a.yaml"}
 //   GET /api/connect  {"url": "http://..." or null, "qr": true/false}
 //   GET /api/qr.svg   QR code image of that url
-//   (these two already exist in server.py)
 
 const $ = (id) => document.getElementById(id);
 
@@ -57,18 +64,18 @@ function toast(message) {
 
 async function post(path, body = {}) {
   // Make a POST request to the server.
-  // Shows the error message from the server, if it sends one.
+  // Shows the message or error from the server, if it sends one.
+  // Returns whether it worked.
   try {
     const response = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (!response.ok) {
-      let data = {};
-      try { data = await response.json(); } catch (err) { /* no JSON in the answer */ }
-      toast(data.error ? `Failed: ${data.error}` : 'Command failed');
-    }
+    let data = {};
+    try { data = await response.json(); } catch (err) { /* no JSON in the answer */ }
+    if (!response.ok) toast(data.error ? `Failed: ${data.error}` : 'Command failed');
+    else if (data.message) toast(data.message);
     return response.ok;
   } catch (err) {
     toast('Could not reach Tintalle');
@@ -134,8 +141,9 @@ function makeDevice(wled) {
 
 function render(state) {
   // Main entry point for rendering the full page from a given state.
-  renderDevices(state.wleds || []);
-  renderScenes(state.scenes || [], state.scene ?? null);
+  renderDevices(state.wleds || [], state.device_config ?? null);
+  renderActions(state.busy ?? null);
+  renderScenes(state.scenes || [], state.scene ?? null, state.busy ?? null);
 
   // error notifications
   // (only errors that are new, or recent when the page is just opened)
@@ -145,15 +153,34 @@ function render(state) {
   }
 }
 
-function renderDevices(wleds) {
+function renderDevices(wleds, source) {
   const list = $('device-list');
   list.replaceChildren();
   if (wleds.length === 0) list.append(el('li', 'hint', 'No devices found.'));
   for (const wled of wleds) list.append(makeDevice(wled));
-  $('device-count').textContent = wleds.length === 1 ? '1 device' : `${wleds.length} devices`;
+  // number of devices, and where they came from
+  let count = wleds.length === 1 ? '1 device' : `${wleds.length} devices`;
+  if (source === 'scan') count += ' · from scan';
+  else if (source) count += ` · ${source}`;
+  $('device-count').textContent = count;
 }
 
-function renderScenes(scenes, current) {
+// Text on the button of the action that is running.
+const BUSY_LABELS = { refresh: 'Checking…', load: 'Loading…', scan: 'Scanning…' };
+
+function renderActions(busy) {
+  // While an action runs (started from any browser), all three buttons
+  // are disabled, and the one that runs shows what it is doing.
+  for (const [id, action] of [['btn-refresh', 'refresh'], ['btn-load', 'load'], ['btn-scan', 'scan']]) {
+    const button = $(id);
+    button.disabled = busy !== null;
+    button.classList.toggle('running', busy === action);
+    button.textContent = busy === action ? BUSY_LABELS[action] : button.dataset.label;
+  }
+  $('device-list').classList.toggle('busy', busy !== null);
+}
+
+function renderScenes(scenes, current, busy) {
   const select = $('scene-select');
 
   // rebuild the options only when the list of scenes changes
@@ -171,11 +198,13 @@ function renderScenes(scenes, current) {
 
   // show the scene that is currently set (the same in every browser window)
   select.value = current !== null && scenes.includes(current) ? current : '';
-  select.disabled = scenes.length === 0;
+  // (also disabled while an action runs, e.g. a scan or setting a scene)
+  select.disabled = scenes.length === 0 || busy !== null;
 
   const status = $('scene-status');
   status.replaceChildren();
   if (scenes.length === 0) status.textContent = 'No scenes available.';
+  else if (busy === 'scene') status.textContent = 'Setting scene…';
   else if (current === null) status.textContent = 'No scene set yet.';
   else { status.append('Current scene: ', el('b', null, current)); }
 }
@@ -204,6 +233,62 @@ async function setScene(name) {
 }
 
 // ------------------------------------------------------------------ //
+// Device actions: refresh, load, scan
+// ------------------------------------------------------------------ //
+
+// The buttons are disabled right away on a click, so they can't be pressed twice;
+// after that, the "busy" field of the server state decides (see renderActions).
+// These requests only answer once the action is done, which can take some seconds.
+function disableActions() {
+  for (const id of ['btn-refresh', 'btn-load', 'btn-scan']) $(id).disabled = true;
+}
+
+function refreshDevices() {
+  disableActions();
+  post('/api/refresh');
+}
+
+function scanDevices() {
+  disableActions();
+  post('/api/scan');
+}
+
+// The list of config files is fetched each time the dialog opens,
+// so files added in the meantime show up too.
+async function openLoad() {
+  const list = $('load-list');
+  list.replaceChildren(el('p', 'hint', 'Loading…'));
+  $('load-dialog').hidden = false;
+  let info;
+  try {
+    info = await (await fetch('/api/device-configs')).json();
+  } catch (err) {
+    list.replaceChildren(el('p', 'hint', 'Could not reach Tintalle.'));
+    return;
+  }
+  list.replaceChildren();
+  if (info.files.length === 0) list.append(el('p', 'hint', 'No config files in configs/devices.'));
+  for (const file of info.files) {
+    const button = el('button', 'menu-btn', file);
+    button.type = 'button';
+    if (file === info.current) {
+      button.classList.add('current');
+      button.append(el('span', 'sub', 'loaded now'));
+    }
+    button.addEventListener('click', () => loadConfig(file));
+    list.append(button);
+  }
+}
+
+function closeLoad() { $('load-dialog').hidden = true; }
+
+function loadConfig(file) {
+  closeLoad();
+  disableActions();
+  post('/api/load', { file });
+}
+
+// ------------------------------------------------------------------ //
 // Connecting other devices
 // ------------------------------------------------------------------ //
 
@@ -229,12 +314,22 @@ function closeConnect() { $('connect-dialog').hidden = true; }
 
 $('scene-select').addEventListener('change', (e) => setScene(e.target.value));
 
+$('btn-refresh').addEventListener('click', refreshDevices);
+$('btn-scan').addEventListener('click', scanDevices);
+$('btn-load').addEventListener('click', openLoad);
+$('load-cancel').addEventListener('click', closeLoad);
+$('load-dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeLoad(); });
+
 $('btn-connect').addEventListener('click', openConnect);
 $('connect-close').addEventListener('click', closeConnect);
 // clicking next to the dialog also closes it
 $('connect-dialog').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeConnect(); });
+
+// Escape closes an open pop-up
 document.addEventListener('keydown', (e) => {
-  if (!$('connect-dialog').hidden && e.key === 'Escape') closeConnect();
+  if (e.key !== 'Escape') return;
+  if (!$('connect-dialog').hidden) closeConnect();
+  if (!$('load-dialog').hidden) closeLoad();
 });
 
 // ------------------------------------------------------------------ //

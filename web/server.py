@@ -6,7 +6,15 @@
 #
 #   GET  /                 fetch the basic web page (/static/index.html)
 #   GET  /static/<file>    fetch the css/js files used by the page
-#   GET  /api/state        fetch full player state as JSON
+#   GET  /api/state        fetch full state as JSON
+#   GET  /api/events       live state as a Server-Sent Events stream
+#   GET  /api/connect      fetch address for other devices to connect (null if local only)
+#   GET  /api/qr.svg       fetch address for other devices to connect as a QR code image
+#   GET  /api/device-configs  fetch the device config files that can be loaded
+#   POST /api/scene        set one of the scenes on the devices
+#   POST /api/refresh      rerun the validity check of the current devices
+#   POST /api/load         replace the controller by one from a device config file
+#   POST /api/scan         replace the controller by one from a network scan
 
 
 # import external modules
@@ -38,6 +46,7 @@ from python.scenes import Scenes
 
 
 STATIC_DIR = os.path.join(thisdir, 'static')
+DEVICE_CONFIG_DIR = os.path.join(topdir, 'configs', 'devices')
 CONTENT_TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
@@ -47,6 +56,32 @@ CONTENT_TYPES = {
 }
 
 
+class BusyError(Exception):
+    '''Raised when an action is requested while another one is still running'''
+    pass
+
+
+def list_device_configs():
+    '''
+    Names of the device config files that can be loaded from the web page
+    (the yaml files in configs/devices)
+    '''
+    if not os.path.isdir(DEVICE_CONFIG_DIR): return []
+    names = [name for name in os.listdir(DEVICE_CONFIG_DIR)
+             if name.endswith(('.yaml', '.yml'))
+             and os.path.isfile(os.path.join(DEVICE_CONFIG_DIR, name))]
+    return sorted(names)
+
+
+def device_config_label(device_config):
+    '''
+    Short description of where the devices came from, to show on the page
+    '''
+    if device_config == 'auto': return 'scan'
+    if isinstance(device_config, str): return os.path.basename(device_config)
+    return 'custom'
+
+
 class TintalleWebApp(object):
     '''
     Holds the controller and scenes,
@@ -54,6 +89,19 @@ class TintalleWebApp(object):
     '''
 
     def __init__(self, device_config, scene_configs):
+
+        # keep the scene configs, to rebuild the scenes
+        # when the controller is replaced (other devices -> other names)
+        self.scene_configs = scene_configs
+        self.device_config = device_config_label(device_config)
+
+        # name of the action that is currently running ('refresh', 'load', 'scan', 'scene'),
+        # or None; shown on the page so every browser knows to wait
+        self.busy = None
+
+        # name of the last scene that was set (None if none yet,
+        # or if it is unknown what the devices show)
+        self.current_scene = None
 
         # set up the controller and scenes.
         # note: same setup as the CLI.
@@ -100,8 +148,11 @@ class TintalleWebApp(object):
         '''
         Current state as a JSON-serializable dict
         '''
+        # note: take the controller once, in case it gets replaced
+        #       by another thread while this function runs
+        controller = self.controller
         wled_info = []
-        for wled_name, wled in self.controller.wleds.items():
+        for wled_name, wled in controller.wleds.items():
             this_wled_info = {
                 'name': wled_name,
                 'host': wled.host,
@@ -114,8 +165,10 @@ class TintalleWebApp(object):
         info = {
             'wleds': wled_info,
             'scenes': self.scene_names,
-            'scene': None, # todo: current scene
-            'error': None # todo: pass error message
+            'scene': self.current_scene, # last scene that was set, or None
+            'error': None, # todo: pass error message
+            'device_config': self.device_config, # where the devices came from
+            'busy': self.busy, # action that is running, or None
         }
         return info
 
@@ -123,7 +176,122 @@ class TintalleWebApp(object):
     # Actions
     # ------------------------------------------------------------------ #
 
-    # todo
+    def _run_exclusive(self, busy, action, wait=0):
+        '''
+        Run a (possibly slow) action, one at a time.
+        While it runs, self.busy is set so the page can show it.
+        If another action is running, wait at most `wait` seconds for it
+        to finish; after that (or right away, by default) the action is
+        refused with a BusyError, rather than waiting long, e.g. for a scan.
+        Returns whatever the action returns.
+        '''
+        if wait > 0: got_lock = self._command_lock.acquire(timeout=wait)
+        else: got_lock = self._command_lock.acquire(blocking=False)
+        if not got_lock:
+            raise BusyError('Another action is still running, try again in a moment.')
+        try:
+            self.busy = busy
+            self.notify()
+            return action()
+        finally:
+            self.busy = None
+            self._command_lock.release()
+            self.notify()
+
+    def set_scene(self, name):
+        '''
+        Set one of the scenes on the devices.
+        Returns a short message for the page (None: nothing to show,
+        the drop-down on the page already shows the new scene).
+        '''
+        def action():
+            # note: checked here (with the lock held), since the scenes
+            #       can change when another device config is loaded
+            if name not in self.scenes.scenes:
+                raise ValueError(f'Unknown scene {name!r}.')
+            try:
+                self.controller.set_scene(self.scenes.scenes[name])
+            except Exception:
+                # some devices may have changed and others not
+                self.current_scene = None
+                raise
+            self.current_scene = name
+            return None
+        # setting a scene is quick, so when picking scenes in a row,
+        # wait for the previous one instead of refusing
+        return self._run_exclusive('scene', action, wait=10)
+
+    def refresh_validity(self):
+        '''
+        Rerun the validity check of the current controller.
+        Returns a short message for the page.
+        '''
+        def action():
+            valid = self.controller.check_valid()
+            n_ok = sum(1 for v in valid.values() if v.get('http') == 1)
+            devices = '1 device' if len(valid) == 1 else f'{len(valid)} devices'
+            return f'Checked {devices}, {n_ok} reachable.'
+        return self._run_exclusive('refresh', action)
+
+    def load_device_config(self, name):
+        '''
+        Replace the controller by a new one, from one of the files in configs/devices.
+        Returns a short message for the page.
+        '''
+        # only accept files from the list, so no other paths can be opened
+        if name not in list_device_configs():
+            raise ValueError(f'Unknown device config {name!r}.')
+        path = os.path.join(DEVICE_CONFIG_DIR, name)
+        return self._run_exclusive('load', lambda: self._replace_controller(path))
+
+    def scan_devices(self):
+        '''
+        Replace the controller by a new one, from the devices found in a network scan.
+        Returns a short message for the page.
+        '''
+        return self._run_exclusive('scan', lambda: self._replace_controller('auto'))
+
+    def _replace_controller(self, device_config):
+        '''
+        Make a new controller from a device config (path or 'auto'),
+        run its validity check, rebuild the scenes for its device names,
+        and only then swap it in for the old one (which is closed).
+        If anything fails, the old controller stays in place.
+        '''
+
+        # make and check the new controller
+        controller = Controller.from_device_config(device_config)
+        try:
+            controller.check_valid()
+            wled_names = list(controller.wleds.keys())
+
+            # rebuild the scenes for the new device names.
+            # scenes that refer to devices which are not in the new config
+            # are left out (instead of raising an error).
+            scenes = Scenes.from_yaml(self.scene_configs, wled_names=wled_names,
+                                      check_valid_action='reject')
+        except Exception:
+            controller.close()
+            raise
+
+        # swap in the new controller and scenes, close the old controller
+        old_controller = self.controller
+        all_scene_names = list(Scenes.from_yaml(self.scene_configs).scenes.keys())
+        self.controller = controller
+        self.wled_names = wled_names
+        self.scenes = scenes
+        self.scene_names = list(scenes.scenes.keys())
+        self.device_config = device_config_label(device_config)
+        self.current_scene = None # new devices: unknown what they show
+        old_controller.close()
+
+        # make a message for the page
+        devices = '1 device' if len(wled_names) == 1 else f'{len(wled_names)} devices'
+        message = f'Found {devices}.' if device_config == 'auto' else f'Loaded {devices}.'
+        skipped = [name for name in all_scene_names if name not in self.scene_names]
+        if len(skipped) > 0:
+            message += f' Scenes left out (other devices): {", ".join(skipped)}.'
+        return message
 
     def close(self):
         self.closing = True
@@ -179,6 +347,9 @@ class TintalleRequestHandler(BaseHTTPRequestHandler):
             segno.make(self.app.remote_url, micro=False).save(buffer, kind='svg',
                     border=2, dark='#000', light='#fff', omitsize=True, xmldecl=False)
             self.send_bytes(buffer.getvalue(), 'image/svg+xml')
+        elif url.path == '/api/device-configs':
+            # send the device config files that can be loaded
+            self.send_json({'files': list_device_configs(), 'current': self.app.device_config})
         else:
             self.send_error(404)
 
@@ -189,8 +360,29 @@ class TintalleRequestHandler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if not url.path.startswith('/api/'): return self.send_error(404)
         name = url.path[len('/api/'):]
-        if name == 'play': pass # todo
+        if name == 'scene': self.run_action(lambda body: self.app.set_scene(body.get('name')))
+        elif name == 'refresh': self.run_action(lambda body: self.app.refresh_validity())
+        elif name == 'load': self.run_action(lambda body: self.app.load_device_config(body.get('file')))
+        elif name == 'scan': self.run_action(lambda body: self.app.scan_devices())
         else: self.send_json({'ok': False}, status=404)
+
+    def run_action(self, action):
+        '''
+        Run an action of the TintalleWebApp with the JSON body of the request,
+        and answer with its message (or with the error if it failed).
+        '''
+        body = self.read_json()
+        try:
+            message = action(body)
+        except BusyError as exc:
+            return self.send_json({'ok': False, 'error': str(exc)}, status=409)
+        except ValueError as exc:
+            # invalid request, e.g. unknown file name
+            return self.send_json({'ok': False, 'error': str(exc)}, status=400)
+        except Exception as exc:
+            print(f'ERROR: {exc}') # also show it in the terminal
+            return self.send_json({'ok': False, 'error': str(exc)}, status=500)
+        self.send_json({'ok': True, 'message': message})
 
     # ------------------------------------------------------------------ #
     # Response helpers
