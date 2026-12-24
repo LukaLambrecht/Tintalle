@@ -1,0 +1,24 @@
+# Forest: shades of green and yellow, like sunlight through leaves.
+# Every bulb changes on its own, in fairly short steps that fade quickly
+# and then hold for a moment (fade < 1), so changes feel a bit more abrupt.
+# Works for any number of bulbs (settings are common to all devices).
+# See README.md for the meaning of the "dynamic" options.
+
+scenes:
+  forest:
+    common:
+      "on": True
+      bri: 150
+      transition: 20
+      seg: {"fx": 0, "cct": 0, "col": [[40, 130, 20, 0]]}
+      dynamic:
+        colors:
+          - [10, 90, 10, 0]      # deep green
+          - [40, 140, 15, 0]     # leaf green
+          - [110, 180, 20, 0]    # yellow green
+          - [200, 170, 20, 20]   # sunlit yellow
+        step: [2, 5]
+        fade: 0.5
+        blend: true
+        bri: [110, 200]
+        sync: false

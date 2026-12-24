@@ -1,0 +1,24 @@
+# Sea: shades of blue and purple, slowly rolling like waves.
+# Every bulb changes on its own, in long steps that fade the whole time
+# (fade = 1), with the brightness swelling and ebbing along.
+# Works for any number of bulbs (settings are common to all devices).
+# See README.md for the meaning of the "dynamic" options.
+
+scenes:
+  sea:
+    common:
+      "on": True
+      bri: 120
+      transition: 20
+      seg: {"fx": 0, "cct": 0, "col": [[10, 60, 180, 0]]}
+      dynamic:
+        colors:
+          - [0, 30, 140, 0]      # deep blue
+          - [10, 90, 210, 0]     # ocean blue
+          - [50, 20, 170, 0]     # indigo
+          - [120, 40, 200, 0]    # violet
+        step: [6, 12]
+        fade: 1.0
+        blend: true
+        bri: [60, 170]
+        sync: false

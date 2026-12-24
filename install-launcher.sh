@@ -38,7 +38,7 @@ cat > "$APPS_DIR/$NAME" <<EOF
 Type=Application
 Name=Tintalle
 Comment=WLED controller (web interface)
-Exec="$TINTALLE_DIR/tintalle.sh" --mode web --host all
+Exec="$TINTALLE_DIR/tintalle.sh" --mode web --host all --scene_configs configs/scenes
 Icon=$TINTALLE_DIR/web/static/icon.png
 Terminal=true
 Categories=AudioVideo;Audio;Player;

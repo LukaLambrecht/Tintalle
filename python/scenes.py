@@ -1,9 +1,18 @@
 # Scene config handling
 
 
+# import external modules
+import os
+import sys
 import yaml
 from copy import deepcopy
 from dataclasses import dataclass
+
+# import local modules
+thisdir = os.path.dirname(__file__)
+topdir = os.path.abspath(os.path.join(thisdir, '..'))
+sys.path.append(topdir)
+from python.animator import normalize_dynamic
 
 
 default_scenes = {
@@ -56,6 +65,11 @@ class Scenes(object):
                 for device in devices:
                     settings = deepcopy(common)
                     if device!="all": settings.update(params["devices"][device])
+                    # check the dynamic part (if any) and fill in its defaults.
+                    # note: a "dynamic" block in a device replaces the one in common.
+                    if "dynamic" in settings:
+                        settings["dynamic"] = normalize_dynamic(settings["dynamic"],
+                            where=f'Scene {name!r}, device {device!r}')
                     self.scenes[name][device] = settings
 
         # optional: replace "all" by real device names, if provided
@@ -89,9 +103,19 @@ class Scenes(object):
     def from_yaml(self, configfiles, **kwargs):
         '''Initializer from yaml file(s)'''
 
-        # parse input file(s)
+        # make sure configfiles is a list
         if isinstance(configfiles, str): configfiles = [configfiles]
         if configfiles is None: configfiles = []
+
+        # handle the case of directories
+        # (only go one level deep; maybe extend later)
+        new_configfiles = []
+        for configfile in configfiles:
+            if os.path.isfile(configfile):
+                new_configfiles.append(configfile)
+            elif os.path.isdir(configfile):
+                new_configfiles += [os.path.join(configfile, c) for c in os.listdir(configfile) if c.endswith('.yaml')]
+        configfiles = new_configfiles
 
         # read yaml files
         configs = []
