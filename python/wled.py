@@ -26,6 +26,12 @@ class Wled(object):
         Initializer from address and ports.
         '''
 
+        # Copy arguments
+        self.host = host
+        self.http_port = http_port
+        self.udp_port = udp_port
+        self.ddp_port = ddp_port
+
         # Set host and ports
         self.base = "http://%s:%d" % (host, http_port)
         self.udp_address = (host, udp_port)

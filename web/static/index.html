@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1230">
+  <title>Tintalle</title>
+  <link rel="icon" href="/static/icon.png" type="image/png">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <!-- top bar: logo, name, and the "connect a device" button -->
+  <header class="topbar">
+    <img class="logo" src="/static/icon.png" alt="">
+    <h1>Tintalle</h1>
+    <!-- shown only when other devices can connect -->
+    <button id="btn-connect" class="round-btn" type="button" aria-label="Connect another device" title="Connect another device" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h3v3"/></svg>
+    </button>
+  </header>
+
+  <main class="app">
+
+    <!-- left: all WLED devices in the device configuration -->
+    <section class="panel devices">
+      <div class="panel-head">
+        <h2>Devices</h2>
+        <span id="device-count" class="count"></span>
+      </div>
+      <ul id="device-list" class="list">
+        <li class="hint">Loading…</li>
+      </ul>
+    </section>
+
+    <!-- right: scene selection -->
+    <section class="panel scenes">
+      <div class="panel-head"><h2>Scene</h2></div>
+      <div class="card">
+        <label for="scene-select" class="field-label">Choose a scene</label>
+        <select id="scene-select" class="select" disabled></select>
+        <p id="scene-status" class="status">Loading…</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- "connect a device" pop-up with QR code -->
+  <div id="connect-dialog" class="overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="connect-title">
+      <h2 id="connect-title">Connect a device</h2>
+      <img id="connect-qr" alt="QR code with the address of this controller">
+      <p>Scan with your phone's camera, or open:</p>
+      <p id="connect-url" class="url"></p>
+      <button id="connect-close" class="text-btn" type="button">Close</button>
+    </div>
+  </div>
+
+  <div id="toast" role="status" hidden></div>
+  <div id="offline" hidden>Connection lost, reconnecting…</div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

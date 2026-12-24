@@ -1,0 +1,240 @@
+/*
+ * Tintalle web interface style definitions.
+ * Minimal, touch-friendly. No external fonts or libraries.
+ * Same structure as the Tinuviel style; colours taken from the Tintalle icon
+ * (night-blue background, golden light as accent).
+*/
+
+:root {
+  --bg: #0f1230; /* solid fallback, e.g. when scrolling past the edges */
+  --bg-gradient: linear-gradient(135deg, #0a1638 0%, #141640 50%, #24143f 100%);
+  --dialog-bg: #181a3a;
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-hover: rgba(255, 255, 255, 0.11);
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #f2f2f4;
+  --text-dim: #9a9cb0;
+  --accent: #f5c542;       /* the golden light in the icon */
+  --accent-text: #1a1530;  /* dark text on the golden accent */
+  --radius: 16px;
+  color-scheme: dark; /* dark native scrollbars and drop-down menus */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* solid colour on html only: a background on body would cover the gradient layer */
+html { background: var(--bg); }
+
+button, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* the gradient sits on a fixed layer behind everything (rather than on
+   the body itself), so it always fills the window, also on phones */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg-gradient);
+}
+
+/* ---------- top bar ---------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px 0;
+}
+.topbar .logo { width: 40px; height: 40px; border-radius: 10px; }
+.topbar h1 { margin: 0 auto 0 0; font-size: 1.3rem; font-weight: 650; }
+
+/* ---------- layout ---------- */
+
+/* narrow screens (phones): one column, devices on top, scenes below */
+.app {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 8px 16px 24px;
+}
+
+/* wide screens (laptop, Pi screen in landscape): two columns,
+   devices on the left and scenes on the right, with aligned tops.
+   only the device list scrolls, if it gets long. */
+@media (min-width: 760px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 40px;
+    padding: 8px 32px 24px;
+    align-items: start;
+  }
+  .topbar { padding-left: 32px; padding-right: 32px; }
+  .devices .list { max-height: calc(100dvh - 160px); overflow-y: auto; }
+}
+
+.panel { min-width: 0; }
+
+.panel-head { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 4px 8px; }
+.panel-head h2 {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.count { font-size: 0.8rem; color: var(--text-dim); }
+
+/* ---------- device list ---------- */
+
+.list { list-style: none; margin: 0; padding: 0; }
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+/* small round light bulb icon in front of every device */
+.item .bulb {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(245, 197, 66, 0.12);
+}
+.item .bulb svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.item .text { min-width: 0; flex: 1; }
+.item .name { font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .host { font-family: var(--mono); font-size: 0.85rem; color: var(--text); margin-top: 2px; }
+.ports { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.port {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--surface-hover);
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.port b { font-weight: 600; color: var(--text); margin-left: 4px; font-family: var(--mono); }
+
+.hint { color: var(--text-dim); font-size: 0.9rem; margin: 8px 4px; }
+
+/* ---------- scene selection ---------- */
+
+.card {
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.field-label { display: block; font-size: 0.9rem; color: var(--text-dim); margin-bottom: 8px; }
+.select {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+  outline: none;
+}
+.select:focus { border-color: var(--accent); }
+.select:disabled { opacity: 0.5; cursor: default; }
+.select option { background: var(--dialog-bg); color: var(--text); }
+.status { margin: 12px 0 0; font-size: 0.9rem; color: var(--text-dim); }
+.status b { color: var(--accent); font-weight: 600; }
+
+/* ---------- buttons ---------- */
+
+.round-btn {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.round-btn:hover { background: var(--surface-hover); }
+.round-btn svg { width: 22px; height: 22px; fill: none; stroke: var(--text-dim); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.text-btn { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 4px; font-size: 0.9rem; }
+
+/* ---------- connect dialog ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(6px);
+}
+.dialog {
+  width: min(100%, 340px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--dialog-bg);
+  border: 1px solid var(--border);
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.dialog h2 { margin: 0 0 16px; font-size: 1.1rem; font-weight: 650; }
+.dialog p { margin: 12px 0 0; color: var(--text-dim); font-size: 0.9rem; }
+.dialog .url { margin-top: 4px; color: var(--text); font-family: var(--mono); word-break: break-all; }
+.dialog .text-btn { margin-top: 16px; }
+/* the code itself: always dark on white, which phone cameras read best */
+#connect-qr {
+  display: block;
+  width: min(220px, 50vh);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 12px;
+  background: #fff;
+}
+
+/* ---------- notifications ---------- */
+
+#toast, #offline {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+#toast { bottom: 24px; background: #262850; }
+#offline { top: 16px; background: #5a2a2a; }

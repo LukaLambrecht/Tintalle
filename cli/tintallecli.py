@@ -57,14 +57,6 @@ def tintallecli_main(device_config, scene_configs):
     print('Found following scene configuration:')
     print(scenes)
 
-    # patch: replace "all" by real device names
-    # (move this into Scenes class later)
-    for scene_name, scene in scenes.scenes.items():
-        if 'all' in scene.keys():
-            settings = scene.pop('all')
-            for wled_name in controller.wleds.keys():
-                scene[wled_name] = settings
-
     # define commands and their actions
     commands = {
         "set": (partial(set_scene, controller, scenes), "set [scene name]", "Set a scene"),
