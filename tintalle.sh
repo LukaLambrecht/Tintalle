@@ -8,9 +8,9 @@
 # work from the directory of this script, wherever it is called from
 cd "$(dirname "$(readlink -f "$0")")"
 
-# activate virtual environment
-source venv-tintalle/bin/activate
-
-# start Tintalle
+# start Tintalle with the python of the virtual environment
+# (calling it directly, instead of sourcing venv-tintalle/bin/activate,
+#  keeps working if the Tintalle directory is moved, since activate
+#  contains the absolute path of the directory it was created in)
 # (any arguments are passed on, e.g. ./tintalle.sh -m web --host all)
-python tintalle.py "$@"
+exec venv-tintalle/bin/python tintalle.py "$@"

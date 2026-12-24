@@ -25,7 +25,9 @@ if [[ ! -d "$VENV" ]]; then
 fi
 
 # install/update requirements
-"$VENV/bin/pip" install --upgrade pip
-"$VENV/bin/pip" install --upgrade -r requirements.txt
+# (via "python -m pip" rather than bin/pip, which contains the absolute
+#  path of the directory the venv was created in, so breaks if it is moved)
+"$VENV/bin/python" -m pip install --upgrade pip
+"$VENV/bin/python" -m pip install --upgrade -r requirements.txt
 
 echo "Done. Run ./tintalle.sh to start Tintalle."

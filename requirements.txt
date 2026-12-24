@@ -1,3 +1,9 @@
 # Python dependencies for Tintalle.
-
-# To do...
+# Note: the WLED emulator (emulator/wled_emulator.py) only needs the
+#       python standard library, so it is not listed here.
+# reading device and scene configs (yaml files)
+PyYAML>=6.0,<7
+# network scan for devices (mDNS; imported by python/scan.py)
+zeroconf>=0.150
+# optional: QR codes for connecting other devices to the web interface
+segno>=1.6

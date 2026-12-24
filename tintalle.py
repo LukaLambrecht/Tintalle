@@ -35,7 +35,7 @@ if __name__=='__main__':
     # (imported here, so each mode only loads what it needs)
     if args.mode == 'web':
         from web.server import run_server
-        run_server(host=args.host, port=args.port,
+        run_server(host=args.host, port=args.port, open_browser=not args.no_browser,
                    device_config = args.device_config,
                    scene_configs = args.scene_configs)
     else:
