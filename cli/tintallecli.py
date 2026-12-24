@@ -48,6 +48,7 @@ def tintallecli_main(device_config, scene_configs):
     print('Building controller...')
     controller = Controller.from_device_config(device_config)
     wled_names = list(controller.wleds.keys())
+    _ = controller.check_valid()
     print('Found following device configuration:')
     print(controller)
 

@@ -59,6 +59,7 @@ class TintalleWebApp(object):
         # note: same setup as the CLI.
         self.controller = Controller.from_device_config(device_config)
         self.wled_names = list(self.controller.wleds.keys())
+        _ = self.controller.check_valid()
         self.scenes = Scenes.from_yaml(scene_configs, wled_names=self.wled_names)
         self.scene_names = list(self.scenes.scenes.keys())
 
@@ -106,7 +107,8 @@ class TintalleWebApp(object):
                 'host': wled.host,
                 'http_port': wled.http_port,
                 'udp_port': wled.udp_port,
-                'ddp_port': wled.ddp_port
+                'ddp_port': wled.ddp_port,
+                'valid': wled.valid
             }
             wled_info.append(this_wled_info)
         info = {

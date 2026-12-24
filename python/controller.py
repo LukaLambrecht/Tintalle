@@ -7,6 +7,7 @@
 # import external modules
 import os
 import sys
+from copy import deepcopy
 
 
 # import local modules
@@ -21,10 +22,15 @@ class Controller(object):
 
     def __init__(self, wleds=None):
         '''Initializer'''
+
+        # dict of Wled objects
         self.wleds = wleds
 
+        # validity dict (set to None until explicitly called)
+        self.valid = None
+
     @classmethod
-    def from_device_config(self, config):
+    def from_device_config(self, config, **kwargs):
         '''
         Initialize a controller from a provided device config.
         '''
@@ -36,10 +42,10 @@ class Controller(object):
         # - path to a config-format yaml file
         # - "auto": scan for available devices
         if isinstance(config, Config): pass
-        elif isinstance(config, dict): config = Config(config)
+        elif isinstance(config, dict): config = Config(config, **kwargs)
         elif isinstance(config, str):
-            if config=="auto": config = Config.from_scan()
-            else: config = Config.from_yaml(config)
+            if config=="auto": config = Config.from_scan(**kwargs)
+            else: config = Config.from_yaml(config, **kwargs)
 
         # make individual device controllers 
         wleds = {}
@@ -60,6 +66,16 @@ class Controller(object):
         '''
         if wleds=='all': wleds = list(self.wleds.keys())
         for wled in wleds: self.wleds[wled].close()
+
+    def check_valid(self):
+        '''
+        Check if provided WLED configurations are valid
+        '''
+        valid = {}
+        for name, wled in self.wleds.items():
+            valid[name] = wled.check_valid()
+        self.valid = deepcopy(valid)
+        return valid
 
     def set_scene(self, scene):
         '''

@@ -8,12 +8,14 @@ import json
 import socket
 import time
 import urllib.request
+from copy import deepcopy
 
 # import local modules
 thisdir = os.path.dirname(__file__)
 topdir = os.path.abspath(os.path.join(thisdir, '..'))
 sys.path.append(topdir)
 from python.config import DeviceConfig
+import python.tools as tools
 
 
 class Wled(object):
@@ -36,6 +38,9 @@ class Wled(object):
         self.base = "http://%s:%d" % (host, http_port)
         self.udp_address = (host, udp_port)
         self.ddp_address = (host, ddp_port)
+
+        # Set validity dict (None until explicitly called)
+        self.valid = None
 
         # Create UDP socket.
         # Note: TCP sockets for HTTP requests (for regular commands)
@@ -65,8 +70,24 @@ class Wled(object):
         self.sock.close()
 
     def __str__(self):
-        msg = f'Wled(address: {self.base}, UDP address: {self.udp_address}, DDP address: {self.ddp_address})'
+        http_valid, udp_valid, ddp_valid = '', '', ''
+        valid_dict = {-1: ' (?)', 0: ' (INVALID)', 1: ' (OK)'}
+        if self.valid is not None:
+            http_valid = valid_dict.get(self.valid['http'], '?')
+            udp_valid = valid_dict.get(self.valid['udp'], '?')
+            ddp_valid = valid_dict.get(self.valid['ddp'], '?')
+        msg = (f'Wled(address: {self.base}{http_valid},'
+                + f' UDP address: {self.udp_address}{udp_valid},'
+                + f' DDP address: {self.ddp_address}{ddp_valid})')
         return msg
+
+    def check_valid(self):
+        valid = tools.check_valid(self.host,
+                  http_port = self.http_port,
+                  udp_port = self.udp_port,
+                  ddp_port = self.ddp_port)
+        self.valid = deepcopy(valid)
+        return valid
 
     def _request(self, api_path, payload=None):
         '''Internal helper function for sending requests to the device.'''
@@ -80,8 +101,12 @@ class Wled(object):
         # Make the request
         req = urllib.request.Request(endpoint, data=data,
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=3) as r:
-            return json.load(r)
+        try:
+            with urllib.request.urlopen(req, timeout=3) as r:
+                return json.load(r)
+        except urllib.error.URLError:
+            msg = f'URLError: could not connect to {self}'
+            print(msg)
 
     def info(self):
         return self._request("/json/info")

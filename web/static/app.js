@@ -19,9 +19,10 @@
 //     {
 //       "wleds": [                          // all devices in the device config
 //         {"name": "bulb1", "host": "127.0.0.1",
-//          "http_port": 8080, "udp_port": 21324, "ddp_port": 4048},
-//         ...
-//       ],
+//          "http_port": 8080, "udp_port": 21324, "ddp_port": 4048,
+//          "valid": {"http": 1, "udp": 0, "ddp": -1}},  // validity per port:
+//         ...                               //   1 = valid, 0 = invalid, -1 = not tested;
+//       ],                                  //   "valid": null (or left out) = none tested
 //       "scenes": ["evening", "rgb", "on", "off"],  // available scene names
 //       "scene": "evening",                 // last scene that was set, or null
 //       "error": null                       // or {"message": "...", "time": <unix time>}
@@ -87,18 +88,39 @@ function el(tag, className, text = null) {
 // Light bulb icon, shown in front of every device.
 const BULB_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.9V16h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0 0 12 3z"/></svg>';
 
+// Validity badges, shown after every port number.
+// Keys are the values the server sends: 1 = valid, 0 = invalid, -1 = not tested.
+const VALIDITY = {
+  '1':  { cls: 'ok',      label: 'valid',      svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' },
+  '0':  { cls: 'bad',     label: 'invalid',    svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>' },
+  '-1': { cls: 'unknown', label: 'not tested', svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.2 9a3 3 0 1 1 4 2.8c-.8.3-1.2 1-1.2 1.8v.4"/><path d="M12 17.5v.01"/></svg>' },
+};
+
+function makeBadge(value) {
+  // Small round icon: green check, red X, or orange question mark.
+  // Anything unexpected (or missing) is shown as "not tested".
+  const info = VALIDITY[String(value)] ?? VALIDITY['-1'];
+  const badge = el('span', `badge ${info.cls}`);
+  badge.innerHTML = info.svg; // fixed icon, no data in here
+  badge.title = info.label;
+  badge.setAttribute('role', 'img');
+  badge.setAttribute('aria-label', info.label);
+  return badge;
+}
+
 function makeDevice(wled) {
-  // Make one row in the device list: name, address, and ports.
+  // Make one row in the device list: name, address, and ports with their validity.
   const li = el('li', 'item');
   const bulb = el('div', 'bulb');
   bulb.innerHTML = BULB_SVG; // fixed icon, no data in here
   const text = el('div', 'text');
   text.append(el('div', 'name', wled.name), el('div', 'host', wled.host));
   const ports = el('div', 'ports');
-  for (const [label, key] of [['HTTP', 'http_port'], ['UDP', 'udp_port'], ['DDP', 'ddp_port']]) {
+  const valid = wled.valid ?? {}; // null or missing: nothing tested
+  for (const [label, key, validKey] of [['HTTP', 'http_port', 'http'], ['UDP', 'udp_port', 'udp'], ['DDP', 'ddp_port', 'ddp']]) {
     if (wled[key] == null) continue; // skip ports the server does not send
     const port = el('span', 'port', label);
-    port.append(el('b', null, String(wled[key])));
+    port.append(el('b', null, String(wled[key])), makeBadge(valid[validKey]));
     ports.append(port);
   }
   text.append(ports);

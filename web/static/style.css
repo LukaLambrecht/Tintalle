@@ -137,7 +137,23 @@ body::before {
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
+.port { display: inline-flex; align-items: center; }
 .port b { font-weight: 600; color: var(--text); margin-left: 4px; font-family: var(--mono); }
+
+/* validity of a port: green check, red X, or orange question mark */
+.badge {
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.badge svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.badge.ok      { color: #4ade80; background: rgba(74, 222, 128, 0.18); }
+.badge.bad     { color: #f87171; background: rgba(248, 113, 113, 0.18); }
+.badge.unknown { color: #fb923c; background: rgba(251, 146, 60, 0.18); }
 
 .hint { color: var(--text-dim); font-size: 0.9rem; margin: 8px 4px; }
 

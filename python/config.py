@@ -9,6 +9,7 @@ import json
 import time
 import socket
 import urllib.request
+from copy import deepcopy
 from dataclasses import dataclass
 
 
@@ -17,6 +18,7 @@ thisdir = os.path.dirname(__file__)
 topdir = os.path.abspath(os.path.join(thisdir, '..'))
 sys.path.append(topdir)
 from python.scan import find_wleds
+import python.tools as tools
 
 
 LOCALHOST = '127.0.0.1'
@@ -47,72 +49,21 @@ class DeviceConfig(object):
         if self.host=='all': self.host = ALLHOST
         return self
 
-    def get_info(self):
-        '''Get info json over HTTP for testing'''
-        api_path = '/json/info'
-        endpoint = self.base() + api_path
-        req = urllib.request.Request(endpoint, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=3) as r: response = json.load(r)
-        return response
-
-    def send_frame(self):
-        '''Send a small frame over UDP for testing'''
-
-        # Settings for test frame
-        pixels = [(0, 0, 0, 255)]
-        protocol = 3
-        timeout_seconds = 1 # must be integer
-
-        # Make the packet to send
-        packet = bytearray([protocol, timeout_seconds])
-        for pixel in pixels:
-            pixel = [max(0, min(255, int(v))) for v in pixel]
-            packet += bytes(tuple(pixel))
-
-        # Make UDP socket and Send packet
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.connect(self.udp_address())
-        sock.send(packet)
-        sock.close()
-
     def check_valid(self):
         '''
         Check if the provided address is valid,
         i.e. that there is a WLED device listening on it.
         Returns a dict with status for each port.
         '''
-
-        # Initialize result
-        valid = {'http': -1, 'udp': -1, 'ddp': -1}
-
-        # Send test frame over UDP
-        # (do this first so get_info has to be called only once).
-        self.send_frame()
-
-        # Test http by making a small info request
-        try:
-            response = self.get_info()
-            assert response["brand"].lower() == "wled"
-            valid['http'] = 1
-        except:
-            valid['http'] = 0
-            return valid
-
-        # Also test UDP port using the same response from previous test
-        try:
-            assert int(response["udpport"]) == self.udp_port
-            assert response["live"] and str(response["lm"])[:3].lower() == "udp"
-            valid['udp'] = 1
-        except:
-            valid['udp'] = 0
-            return valid
-
-        return valid
+        return tools.check_valid(self.host,
+                http_port = self.http_port,
+                udp_port = self.udp_port,
+                ddp_port = self.ddp_port)
 
 
 class Config(object):
 
-    def __init__(self, config, check_valid=True):
+    def __init__(self, config):
         '''Initializer from pre-loaded config dict'''
 
         # store raw configuration for later reference
@@ -123,9 +74,8 @@ class Config(object):
         for name, params in config["devices"].items():
             self.devices[name] = DeviceConfig(name=name, **params).format()
 
-        # optional: validity check
+        # validity config (set to None until explicitly called)
         self.valid = None
-        if check_valid: self.valid = self.check_valid()
 
     @classmethod
     def from_yaml(self, configfile, **kwargs):
@@ -162,5 +112,5 @@ class Config(object):
         valid = {}
         for name, device_config in self.devices.items():
             valid[name] = device_config.check_valid()
-        self.valid = valid
+        self.valid = deepcopy(valid)
         return valid
