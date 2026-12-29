@@ -1,6 +1,5 @@
 # Forest: shades of green and yellow, like sunlight through leaves.
-# Every bulb changes on its own, in fairly short steps that fade quickly
-# and then hold for a moment (fade < 1), so changes feel a bit more abrupt.
+# Every bulb changes on its own, in fairly short steps that fade quickly.
 # Works for any number of bulbs (settings are common to all devices).
 # See README.md for the meaning of the "dynamic" options.
 

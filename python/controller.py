@@ -30,8 +30,9 @@ class Controller(object):
         # validity dict (set to None until explicitly called)
         self.valid = None
 
-        # animator running the dynamic part of the current scene (None if static)
-        self.animator = None
+        # animators running the dynamic part of the current scene(s).
+        # note: there can be several, if scenes were set on different devices.
+        self.animators = []
 
     @classmethod
     def from_device_config(self, config, **kwargs):
@@ -82,31 +83,44 @@ class Controller(object):
         self.valid = deepcopy(valid)
         return valid
 
-    def stop_animation(self):
+    def stop_animation(self, devices=None):
         '''
-        Stop the animation of the current scene, if any.
-        Returns once no more animation commands will be sent.
+        Stop the running animations, if any, on the given devices (default: all).
+        Animations on other devices continue.
+        Returns once no more animation commands will be sent to these devices.
         '''
-        if self.animator is not None:
-            self.animator.stop()
-            self.animator = None
+        if devices is None:
+            for animator in self.animators: animator.stop()
+            self.animators = []
+            return
+        for animator in self.animators: animator.remove(devices)
+        self.animators = [a for a in self.animators if len(a.names) > 0]
 
-    def set_scene(self, scene):
+    def animated_devices(self):
+        '''
+        Names of the devices that are currently being animated
+        '''
+        return set().union(*(animator.names for animator in self.animators))
+
+    def set_scene(self, scene, devices=None):
         '''
         Set a provided scene in selected wled devices.
         Devices that are not in the scene are left as they are.
+        Optionally, provide a list of device names to restrict the scene to;
+        all other devices are ignored completely (including their animations).
         If a device fails (e.g. it is unreachable), the others are still set,
         and an exception listing the failed devices is raised at the end.
         Any animation of the previous scene is stopped first (also for devices
-        not in the new scene); if the new scene has a "dynamic" part, an animation
+        not in the new scene, unless excluded by the devices argument); if the new scene has a "dynamic" part, an animation
         is started for the devices that were set successfully.
         '''
-        self.stop_animation()
+        self.stop_animation(devices)
         failed = {}
         dynamics = {}
         start_delay = 0
         for wled_name, wled in self.wleds.items():
             if wled_name not in scene: continue
+            if devices is not None and wled_name not in devices: continue
             # split off the dynamic part (not a WLED setting)
             this_wled_scene = deepcopy(scene[wled_name])
             dynamic = this_wled_scene.pop('dynamic', None)
@@ -125,7 +139,8 @@ class Controller(object):
                 # (note: "transition" is in units of 100 ms)
                 start_delay = max(start_delay, this_wled_scene.get('transition', 0) / 10)
         if len(dynamics) > 0:
-            self.animator = Animator(self.wleds, dynamics, start_delay=start_delay).start()
+            self.animators.append(
+                Animator(self.wleds, dynamics, start_delay=start_delay).start())
         if len(failed) > 0:
             msg = ', '.join(f'{name} ({exc})' for name, exc in failed.items())
             raise Exception(f'Could not set scene on {msg}.')

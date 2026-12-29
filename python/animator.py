@@ -27,7 +27,7 @@
 # Extending with faster animations (e.g. UDP realtime frames):
 # add an Animation subclass with @register_mode('realtime'),
 # list its extra options in its OPTIONS dict (with defaults or REQUIRED),
-# and implement start() / stop(), e.g. with a single thread that computes
+# and implement start() / stop() / remove(), e.g. with a single thread that computes
 # interpolated colours at a fixed frame rate and sends them
 # with Wled.send_frame; ColorPicker can be reused for the targets.
 
@@ -157,9 +157,9 @@ class ColorPicker(object):
 class Animation(object):
     '''
     Base class for driving a set of devices in one mode.
-    Subclasses implement start() and stop(); stop() must only return
-    once no more commands will be sent to the devices
-    (so a scene set afterwards is not overwritten).
+    Subclasses implement start(), stop() and remove(); stop() and remove()
+    must only return once no more commands will be sent to the devices
+    involved (so a scene set afterwards is not overwritten).
     '''
 
     # mode-specific options and their defaults (REQUIRED: no default)
@@ -198,6 +198,10 @@ class Animation(object):
     def start(self): raise NotImplementedError()
     def stop(self): raise NotImplementedError()
 
+    def remove(self, names):
+        '''Stop animating the given devices, while the other ones continue.'''
+        raise NotImplementedError()
+
 
 @register_mode('transition')
 class TransitionAnimation(Animation):
@@ -228,6 +232,10 @@ class TransitionAnimation(Animation):
         super().__init__(*args, **kwargs)
         self._stop = threading.Event()
         self._threads = []
+        # devices taken out by remove(), and a lock per device
+        # that is held while a command is being sent to it
+        self._removed = set()
+        self._locks = {name: threading.Lock() for name in self.wleds}
 
     def start(self):
         for names, dynamic in self.groups():
@@ -242,13 +250,21 @@ class TransitionAnimation(Animation):
             thread.join(timeout=max(0, deadline - time.monotonic()))
         self._threads = []
 
+    def remove(self, names):
+        names = [name for name in names if name in self.wleds]
+        self._removed.update(names)
+        # wait for requests that are still underway
+        # (any later ones are skipped, see _send)
+        for name in names:
+            with self._locks[name]: pass
+
     def _run_group(self, names, dynamic):
         picker = ColorPicker(dynamic)
         # devices that change on their own also start at different moments
         delay = self.start_delay
         if not dynamic['sync']: delay += picker.rng.uniform(0, dynamic['step'][0])
         if self._stop.wait(delay): return
-        while True:
+        while not self._removed.issuperset(names):
             step = picker.step()
             state = {'seg': {'col': [picker.color()]},
                      'tt': round(step * dynamic['fade'] * 10)} # in units of 100 ms
@@ -262,8 +278,10 @@ class TransitionAnimation(Animation):
     def _send(self, name, state):
         # note: failures are not fatal; the device is tried again next step
         #       (unreachable devices are already reported by Wled._request).
-        try: self.wleds[name].set(**state)
-        except Exception as exc: print(f'Animation: could not update {name} ({exc}).')
+        with self._locks[name]:
+            if name in self._removed: return
+            try: self.wleds[name].set(**state)
+            except Exception as exc: print(f'Animation: could not update {name} ({exc}).')
 
 
 class Animator(object):
@@ -277,6 +295,9 @@ class Animator(object):
         - dynamics: dict of device name -> normalized dynamic block.
         - start_delay: seconds to wait before the first change.
         '''
+        # names of the devices that are being animated
+        self.names = set(dynamics)
+
         by_mode = {}
         for name, dynamic in dynamics.items():
             by_mode.setdefault(dynamic['mode'], {})[name] = dynamic
@@ -290,3 +311,8 @@ class Animator(object):
 
     def stop(self):
         for animation in self.animations: animation.stop()
+
+    def remove(self, names):
+        '''Stop animating the given devices, while the other ones continue.'''
+        for animation in self.animations: animation.remove(names)
+        self.names -= set(names)

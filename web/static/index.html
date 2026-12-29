@@ -43,6 +43,11 @@
     <section class="panel scenes">
       <div class="panel-head"><h2>Scene</h2></div>
       <div class="card">
+        <!-- which devices to set the scene on; hidden if there is only one -->
+        <div id="device-select-field" hidden>
+          <span id="device-select-label" class="field-label">Apply to</span>
+          <div id="device-select" class="chips" role="group" aria-labelledby="device-select-label"></div>
+        </div>
         <label for="scene-select" class="field-label">Choose a scene</label>
         <select id="scene-select" class="select" disabled></select>
         <p id="scene-status" class="status">Loading…</p>

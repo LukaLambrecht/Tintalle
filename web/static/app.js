@@ -1,11 +1,13 @@
 // Tintalle web interface
 //
 // Notes:
-// - The browser window keeps no state of its own; the full state
+// - The browser window keeps (almost) no state of its own; the full state
 //   is contained in the python server. The server pushes the full state
 //   on every change (and optionally once in a while), and the page re-renders
 //   from that. This allows for multiple browser windows on different devices
 //   to interact with the server without conflicts.
+//   The only exception is which devices are selected to apply a scene to:
+//   that is a choice for the next click, so it is separate for every window.
 // - Interaction in the other direction (browser to server, e.g. picking a
 //   scene) is sent via POST requests.
 //
@@ -20,11 +22,13 @@
 //       "wleds": [                          // all devices in the device config
 //         {"name": "bulb1", "host": "127.0.0.1",
 //          "http_port": 8080, "udp_port": 21324, "ddp_port": 4048,
-//          "valid": {"http": 1, "udp": 0, "ddp": -1}},  // validity per port:
-//         ...                               //   1 = valid, 0 = invalid, -1 = not tested;
-//       ],                                  //   "valid": null (or left out) = none tested
+//          "valid": {"http": 1, "udp": 0, "ddp": -1},   // validity per port:
+//                                           //   1 = valid, 0 = invalid, -1 = not tested;
+//                                           //   "valid": null (or left out) = none tested
+//          "scene": "evening"},             // last scene set on this device, or null
+//         ...
+//       ],
 //       "scenes": ["evening", "rgb", "on", "off"],  // available scene names
-//       "scene": "evening",                 // last scene that was set, or null
 //       "error": null,                      // or {"message": "...", "time": <unix time>}
 //       "device_config": "config.yaml",     // where the devices came from ("scan" after a scan)
 //       "busy": null                        // action that is running: "refresh", "load", "scan", or null
@@ -34,7 +38,8 @@
 //   if they worked, or another status with {"ok": false, "error": "<why>"} if not.
 //   The message or error is shown on the page for a few seconds.
 //
-//   POST /api/scene   body: {"name": "<scene name>"}
+//   POST /api/scene   body: {"name": "<scene name>", "devices": ["bulb1", ...]}
+//                     (without "devices": all devices)
 //   POST /api/refresh rerun the validity check of the current devices
 //   POST /api/load    body: {"file": "<name from /api/device-configs>"}
 //   POST /api/scan    find devices on the network and use those
@@ -46,6 +51,9 @@
 const $ = (id) => document.getElementById(id);
 
 let lastErrorTime = null; // time of the last error that was shown
+let lastState = null;     // last state received from the server
+let deviceKey = null;     // devices currently in the selection (to reset it only on change)
+const deselected = new Set(); // names of devices to leave alone when setting a scene
 let sceneNames = null;    // scene names currently in the drop-down (to rebuild it only on change)
 
 // ------------------------------------------------------------------ //
@@ -141,9 +149,11 @@ function makeDevice(wled) {
 
 function render(state) {
   // Main entry point for rendering the full page from a given state.
+  lastState = state;
   renderDevices(state.wleds || [], state.device_config ?? null);
   renderActions(state.busy ?? null);
-  renderScenes(state.scenes || [], state.scene ?? null, state.busy ?? null);
+  renderSelection(state.wleds || []);
+  renderScenes(state.scenes || [], state.wleds || [], state.busy ?? null);
 
   // error notifications
   // (only errors that are new, or recent when the page is just opened)
@@ -180,8 +190,39 @@ function renderActions(busy) {
   $('device-list').classList.toggle('busy', busy !== null);
 }
 
-function renderScenes(scenes, current, busy) {
+function renderSelection(wleds) {
+  // One toggle button per device, to choose which ones a scene is applied to.
+  const row = $('device-select');
+
+  // start again with everything selected when there are other devices
+  const key = JSON.stringify(wleds.map((wled) => [wled.name, wled.host, wled.http_port]));
+  if (key !== deviceKey) {
+    deviceKey = key;
+    deselected.clear();
+    row.replaceChildren();
+    const all = el('button', 'chip', 'All');
+    all.addEventListener('click', toggleAll);
+    row.append(all);
+    for (const { name } of wleds) {
+      const chip = el('button', 'chip', name);
+      chip.dataset.device = name;
+      chip.addEventListener('click', () => toggleDevice(name));
+      row.append(chip);
+    }
+    for (const chip of row.children) chip.type = 'button';
+  }
+
+  for (const chip of row.children) {
+    const name = chip.dataset.device;
+    const on = name === undefined ? deselected.size === 0 : !deselected.has(name);
+    chip.setAttribute('aria-pressed', String(on));
+  }
+  $('device-select-field').hidden = wleds.length < 2; // nothing to choose
+}
+
+function renderScenes(scenes, wleds, busy) {
   const select = $('scene-select');
+  const selected = wleds.filter((wled) => !deselected.has(wled.name));
 
   // rebuild the options only when the list of scenes changes
   // (rebuilding while the drop-down is open would close it)
@@ -196,17 +237,35 @@ function renderScenes(scenes, current, busy) {
     for (const name of scenes) select.append(new Option(name, name));
   }
 
-  // show the scene that is currently set (the same in every browser window)
-  select.value = current !== null && scenes.includes(current) ? current : '';
+  // show the scene of the selected devices, or the placeholder if they differ
+  // (so that any scene can be picked: picking the one shown does nothing)
+  const current = selected.length > 0 ? selected[0].scene : null;
+  const same = selected.every((wled) => wled.scene === current);
+  select.value = same && scenes.includes(current) ? current : '';
   // (also disabled while an action runs, e.g. a scan or setting a scene)
-  select.disabled = scenes.length === 0 || busy !== null;
+  select.disabled = scenes.length === 0 || selected.length === 0 || busy !== null;
 
   const status = $('scene-status');
   status.replaceChildren();
   if (scenes.length === 0) status.textContent = 'No scenes available.';
   else if (busy === 'scene') status.textContent = 'Setting scene…';
-  else if (current === null) status.textContent = 'No scene set yet.';
-  else { status.append('Current scene: ', el('b', null, current)); }
+  else if (wleds.length > 0 && selected.length === 0) status.textContent = 'Select at least one device.';
+  else renderCurrentScenes(status, wleds);
+}
+
+function renderCurrentScenes(status, wleds) {
+  // Describe what all devices show (also the ones that are not selected).
+  const byScene = new Map(); // scene name (or null) -> device names
+  for (const { name, scene } of wleds) byScene.set(scene, [...(byScene.get(scene) ?? []), name]);
+  const names = [...byScene.keys()].filter((scene) => scene !== null);
+  if (names.length === 0) status.textContent = 'No scene set yet.';
+  else if (byScene.size === 1) status.append('Current scene: ', el('b', null, names[0]));
+  else {
+    status.append('Current scenes: ');
+    names.forEach((scene, i) => {
+      status.append(i > 0 ? ', ' : '', el('b', null, scene), ` (${byScene.get(scene).join(', ')})`);
+    });
+  }
 }
 
 // ------------------------------------------------------------------ //
@@ -229,7 +288,24 @@ function connect() {
 // (through the event stream), so every window stays in sync.
 async function setScene(name) {
   if (!name) return;
-  await post('/api/scene', { name });
+  const devices = lastState.wleds.map((wled) => wled.name).filter((d) => !deselected.has(d));
+  const ok = await post('/api/scene', { name, devices });
+  if (!ok) render(lastState); // put the drop-down back, so the scene can be picked again
+}
+
+// Choosing devices only changes what the next scene is applied to;
+// nothing is sent to the devices until a scene is picked.
+function toggleDevice(name) {
+  if (!deselected.delete(name)) deselected.add(name);
+  render(lastState);
+}
+
+// Select everything, or nothing if everything is selected already
+// (a quick way to then pick just one or two devices).
+function toggleAll() {
+  if (deselected.size > 0) deselected.clear();
+  else for (const wled of lastState.wleds) deselected.add(wled.name);
+  render(lastState);
 }
 
 // ------------------------------------------------------------------ //

@@ -1,0 +1,12 @@
+# Sun: plain warm white.
+# Same as the built-in "on" scene, but with the white at its warmest
+# (cct ranges from 0 = warmest to 255 = coldest) instead of its coldest.
+# Works for any number of bulbs (settings are common to all devices).
+
+scenes:
+  sun:
+    common:
+      "on": True
+      bri: 230
+      transition: 10
+      seg: {"fx": 0, "cct": 0, "col": [[0, 0, 0, 255]]}

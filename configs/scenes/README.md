@@ -14,7 +14,8 @@ Notes:
 A scene can keep changing after it is set, by adding a `dynamic` block
 to its `common` settings and/or to a device (a block in a device replaces
 the one in `common`). The rest of the scene is sent once as the starting state.
-The animation stops as soon as another scene is set.
+The animation stops as soon as another scene is set. If that scene is only applied
+to some of the devices (web interface), the animation continues on the other ones.
 
 ```yaml
 dynamic:
@@ -29,7 +30,8 @@ dynamic:
   bri: [110, 200]       # optional; random brightness per step, between min and max
                         #           (default: brightness not animated)
   sync: false           # optional; true: all devices with this same block change together,
-                        #           false: each device changes on its own (default: false)
+                        #           false: each device changes on its own (default: false).
+                        #           note: only devices set at the same time are in sync.
 ```
 
 Modes:

@@ -99,9 +99,9 @@ class TintalleWebApp(object):
         # or None; shown on the page so every browser knows to wait
         self.busy = None
 
-        # name of the last scene that was set (None if none yet,
-        # or if it is unknown what the devices show)
-        self.current_scene = None
+        # name of the last scene that was set on each device
+        # (devices are left out if none was set yet, or if it is unknown what they show)
+        self.current_scenes = {}
 
         # set up the controller and scenes.
         # note: same setup as the CLI.
@@ -159,13 +159,13 @@ class TintalleWebApp(object):
                 'http_port': wled.http_port,
                 'udp_port': wled.udp_port,
                 'ddp_port': wled.ddp_port,
-                'valid': wled.valid
+                'valid': wled.valid,
+                'scene': self.current_scenes.get(wled_name) # last scene that was set, or None
             }
             wled_info.append(this_wled_info)
         info = {
             'wleds': wled_info,
             'scenes': self.scene_names,
-            'scene': self.current_scene, # last scene that was set, or None
             'error': None, # todo: pass error message
             'device_config': self.device_config, # where the devices came from
             'busy': self.busy, # action that is running, or None
@@ -198,9 +198,11 @@ class TintalleWebApp(object):
             self._command_lock.release()
             self.notify()
 
-    def set_scene(self, name):
+    def set_scene(self, name, devices=None):
         '''
         Set one of the scenes on the devices.
+        Optionally, provide a list of device names to restrict the scene to;
+        the other devices are left as they are.
         Returns a short message for the page (None: nothing to show,
         the drop-down on the page already shows the new scene).
         '''
@@ -209,13 +211,23 @@ class TintalleWebApp(object):
             #       can change when another device config is loaded
             if name not in self.scenes.scenes:
                 raise ValueError(f'Unknown scene {name!r}.')
-            try:
-                self.controller.set_scene(self.scenes.scenes[name])
-            except Exception:
-                # some devices may have changed and others not
-                self.current_scene = None
-                raise
-            self.current_scene = name
+            scene = self.scenes.scenes[name]
+            selected = self.wled_names if devices is None else devices
+            if not isinstance(selected, list): raise ValueError('Invalid list of devices.')
+            unknown = [d for d in selected if d not in self.wled_names]
+            if len(unknown) > 0: raise ValueError(f'Unknown devices {unknown}.')
+            targets = [d for d in selected if d in scene]
+            if len(targets) == 0:
+                raise ValueError(f'Scene {name!r} has no settings for the selected device(s).')
+            # forget what the devices show that are about to change:
+            # the ones in the scene, and the ones of which the animation is stopped
+            animated = self.controller.animated_devices()
+            for d in selected:
+                if d in scene or d in animated: self.current_scenes.pop(d, None)
+            # note: if this fails, some devices may have changed and others not,
+            #       so they all stay unknown
+            self.controller.set_scene(scene, devices=selected)
+            for d in targets: self.current_scenes[d] = name
             return None
         # setting a scene is quick, so when picking scenes in a row,
         # wait for the previous one instead of refusing
@@ -282,7 +294,7 @@ class TintalleWebApp(object):
         self.scenes = scenes
         self.scene_names = list(scenes.scenes.keys())
         self.device_config = device_config_label(device_config)
-        self.current_scene = None # new devices: unknown what they show
+        self.current_scenes = {} # new devices: unknown what they show
         old_controller.close()
 
         # make a message for the page
@@ -360,7 +372,7 @@ class TintalleRequestHandler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if not url.path.startswith('/api/'): return self.send_error(404)
         name = url.path[len('/api/'):]
-        if name == 'scene': self.run_action(lambda body: self.app.set_scene(body.get('name')))
+        if name == 'scene': self.run_action(lambda body: self.app.set_scene(body.get('name'), body.get('devices')))
         elif name == 'refresh': self.run_action(lambda body: self.app.refresh_validity())
         elif name == 'load': self.run_action(lambda body: self.app.load_device_config(body.get('file')))
         elif name == 'scan': self.run_action(lambda body: self.app.scan_devices())

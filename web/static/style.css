@@ -173,6 +173,21 @@ body::before {
   border: 1px solid var(--border);
 }
 .field-label { display: block; font-size: 0.9rem; color: var(--text-dim); margin-bottom: 8px; }
+/* toggle buttons to choose the devices a scene is applied to */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.chip {
+  min-height: 40px;
+  max-width: 100%;
+  padding: 6px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.chip[aria-pressed="true"] { border-color: var(--accent); background: rgba(245, 197, 66, 0.12); color: var(--text); }
 .select {
   width: 100%;
   height: 48px;
